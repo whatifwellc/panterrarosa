@@ -65,7 +65,7 @@ struct InventoryView: View {
     }
 
     private var brokenCount: Int {
-        (hero.body + hero.inv.prefix(hero.numInv) + hero.belt).filter { restored($0) != nil }.count
+        (hero.body + Array(hero.inv.prefix(hero.numInv)) + hero.belt).filter { restored($0) != nil }.count
     }
 
     private func repairAllBroken() {
