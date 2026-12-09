@@ -77,7 +77,7 @@ struct BackupsView: View {
                 let data = try Data(contentsOf: url)
                 let (kind, _) = try HeroFiles.parse(data)
                 restoreKind = kind == .stash ? .single : kind
-                restoreSlot = library.firstFreeSlot(kind: restoreKind)
+                restoreSlot = library.firstFreeSlot(kind: restoreKind, in: document.entry.folder)
                 pendingRestore = data
             } catch { message = error.localizedDescription }
         }
@@ -102,9 +102,9 @@ struct BackupsView: View {
                     Text("Multiplayer").tag(SaveKind.multi)
                 }
                 .pickerStyle(.segmented)
-                .onChange(of: restoreKind) { _, k in restoreSlot = library.firstFreeSlot(kind: k) }
+                .onChange(of: restoreKind) { _, k in restoreSlot = library.firstFreeSlot(kind: k, in: document.entry.folder) }
                 Stepper("Slot \(restoreSlot)", value: $restoreSlot, in: 0...98)
-                let dest = library.url(kind: restoreKind, slot: restoreSlot)
+                let dest = library.url(kind: restoreKind, slot: restoreSlot, in: document.entry.folder)
                 if let existing = library.heroes.first(where: { $0.url == dest }) {
                     Label("Replaces \(existing.name) (level \(existing.level)); it's backed up first.", systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.orange)

@@ -6,11 +6,23 @@ import Observation
 
 enum Paths {
     /// DevilutionX's save folder on macOS: SDL_GetPrefPath("diasurgical", "devilution") (docs/FORMAT.md §1).
-    static var saveFolder: URL {
-        // For testing against a scratch folder instead of the real saves.
-        if let dir = ProcessInfo.processInfo.environment["DVL_SAVE_DIR"] { return URL(fileURLWithPath: dir, isDirectory: true) }
-        return FileManager.default.homeDirectoryForCurrentUser
+    static var standardSaveFolder: URL {
+        FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Application Support/diasurgical/devilution", isDirectory: true)
+    }
+
+    /// Where the AI build's launcher (play-ai-build.command) keeps its heroes.
+    static var aiBuildSaveFolder: URL {
+        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("DevilutionX-testplay/saves", isDirectory: true)
+    }
+
+    /// diablo.ini for a save folder: next to the saves, or one level up when the game runs with a separate
+    /// --config-dir (as the AI build's launcher does).
+    static func configFile(forSaveFolder folder: URL) -> URL {
+        let inside = folder.appendingPathComponent("diablo.ini")
+        let parent = folder.deletingLastPathComponent().appendingPathComponent("diablo.ini")
+        if !FileManager.default.fileExists(atPath: inside.path), FileManager.default.fileExists(atPath: parent.path) { return parent }
+        return inside
     }
 
     /// Backups live outside the save folder so the game never sees them.
@@ -20,7 +32,16 @@ enum Paths {
     }
 
     static func backupFolder(for saveURL: URL) -> URL {
-        backupRoot.appendingPathComponent(saveURL.deletingPathExtension().lastPathComponent, isDirectory: true)
+        let name = saveURL.deletingPathExtension().lastPathComponent
+        let folder = saveURL.deletingLastPathComponent().standardizedFileURL
+        if folder.path == standardSaveFolder.standardizedFileURL.path {
+            return backupRoot.appendingPathComponent(name, isDirectory: true)
+        }
+        // Other folders have their own single_0.sv and so on: keep their backups apart.
+        let tag = folder.path.replacingOccurrences(of: FileManager.default.homeDirectoryForCurrentUser.path, with: "~")
+            .map { $0.isLetter || $0.isNumber ? String($0) : "_" }.joined()
+        return backupRoot.appendingPathComponent("Other folders", isDirectory: true)
+            .appendingPathComponent(tag, isDirectory: true).appendingPathComponent(name, isDirectory: true)
     }
 }
 
@@ -36,9 +57,19 @@ func devilutionXIsRunning() -> Bool {
     }
 }
 
+/// A folder of DevilutionX saves shown in the hero list.
+struct SaveFolder: Identifiable, Hashable {
+    var id: URL { url }
+    let url: URL
+    let name: String
+    /// Folders the user added (the built-in ones can't be removed).
+    let removable: Bool
+}
+
 struct HeroEntry: Identifiable, Hashable {
     var id: URL { url }
     let url: URL
+    let folder: SaveFolder
     let kind: SaveKind
     let slot: Int
     let name: String
@@ -51,14 +82,48 @@ struct HeroEntry: Identifiable, Hashable {
 @MainActor
 @Observable
 final class Library {
-    var saveFolder = Paths.saveFolder
+    private static let extraFoldersKey = "extraSaveFolders"
+    private(set) var folders: [SaveFolder] = []
     /// DIABDAT.MPQ lives in the real DevilutionX folder even when testing against a scratch save folder.
     var gameDataFolder = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Application Support/diasurgical/devilution", isDirectory: true)
     private(set) var heroes: [HeroEntry] = []
     private(set) var unreadable: [(URL, String)] = []
     private(set) var startupError: String?
-    var hasStash: Bool { FileManager.default.fileExists(atPath: saveFolder.appendingPathComponent("stash.sv").path) }
+
+    /// The standard DevilutionX folder, the AI build's folder if it exists, and folders the user added.
+    /// DVL_SAVE_DIR (testing) replaces them all with one folder.
+    private func loadFolders() {
+        let fm = FileManager.default
+        if let dir = ProcessInfo.processInfo.environment["DVL_SAVE_DIR"] {
+            folders = [SaveFolder(url: URL(fileURLWithPath: dir, isDirectory: true), name: "Test folder", removable: false)]
+            return
+        }
+        var list = [SaveFolder(url: Paths.standardSaveFolder, name: "DevilutionX", removable: false)]
+        if fm.fileExists(atPath: Paths.aiBuildSaveFolder.path) {
+            list.append(SaveFolder(url: Paths.aiBuildSaveFolder, name: "AI build", removable: false))
+        }
+        for path in UserDefaults.standard.stringArray(forKey: Self.extraFoldersKey) ?? [] {
+            let url = URL(fileURLWithPath: path, isDirectory: true)
+            if !list.contains(where: { $0.url.standardizedFileURL == url.standardizedFileURL }) {
+                list.append(SaveFolder(url: url, name: url.lastPathComponent, removable: true))
+            }
+        }
+        folders = list
+    }
+
+    func addFolder(_ url: URL) {
+        var paths = UserDefaults.standard.stringArray(forKey: Self.extraFoldersKey) ?? []
+        if !paths.contains(url.path) { paths.append(url.path) }
+        UserDefaults.standard.set(paths, forKey: Self.extraFoldersKey)
+        refresh()
+    }
+
+    func removeFolder(_ folder: SaveFolder) {
+        let paths = (UserDefaults.standard.stringArray(forKey: Self.extraFoldersKey) ?? []).filter { $0 != folder.url.path }
+        UserDefaults.standard.set(paths, forKey: Self.extraFoldersKey)
+        refresh()
+    }
 
     func start() {
         do {
@@ -73,9 +138,11 @@ final class Library {
     }
 
     func refresh() {
+        loadFolders()
         var found: [HeroEntry] = []
         var bad: [(URL, String)] = []
-        let files = (try? FileManager.default.contentsOfDirectory(at: saveFolder, includingPropertiesForKeys: nil)) ?? []
+        for folder in folders {
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder.url, includingPropertiesForKeys: nil)) ?? []
         for url in files where url.pathExtension.lowercased() == "sv" {
             let base = url.deletingPathExtension().lastPathComponent
             guard let kind = SaveKind.allCases.first(where: { $0 != .stash && base.hasPrefix($0.filePrefix) }),
@@ -84,23 +151,24 @@ final class Library {
             do {
                 let save = try SaveFile(url: url)
                 let hero = try save.liveHero()
-                found.append(HeroEntry(url: url, kind: kind, slot: slot, name: hero.name, heroClass: hero.heroClass,
+                found.append(HeroEntry(url: url, folder: folder, kind: kind, slot: slot, name: hero.name, heroClass: hero.heroClass,
                                        level: hero.level, hasGame: save.hasGame, hellfire: hero.isHellfire))
             } catch {
                 bad.append((url, error.localizedDescription))
             }
         }
+        }
         heroes = found.sorted { ($0.kind.rawValue, $0.slot) < ($1.kind.rawValue, $1.slot) }
         unreadable = bad
     }
 
-    func firstFreeSlot(kind: SaveKind) -> Int {
-        let used = Set(heroes.filter { $0.kind == kind }.map(\.slot))
+    func firstFreeSlot(kind: SaveKind, in folder: SaveFolder) -> Int {
+        let used = Set(heroes.filter { $0.kind == kind && $0.folder == folder }.map(\.slot))
         return (0..<99).first { !used.contains($0) } ?? 98
     }
 
-    func url(kind: SaveKind, slot: Int) -> URL {
-        saveFolder.appendingPathComponent("\(kind.filePrefix)\(slot).sv")
+    func url(kind: SaveKind, slot: Int, in folder: SaveFolder) -> URL {
+        folder.url.appendingPathComponent("\(kind.filePrefix)\(slot).sv")
     }
 }
 

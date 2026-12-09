@@ -8,7 +8,12 @@ struct SpecialView: View {
     @State private var stashSP: UInt32?
     @State private var stashMP: UInt32?
     @State private var stashMessage: String?
-    @State private var ini = IniFile(url: Paths.saveFolder.appendingPathComponent("diablo.ini"))
+    @State private var ini: IniFile
+
+    init(document: HeroDocument) {
+        _document = Bindable(document)
+        _ini = State(initialValue: IniFile(url: Paths.configFile(forSaveFolder: document.entry.folder.url)))
+    }
 
     private var spells: [SpellInfo] { Engine.shared.spells.filter { $0.id > 0 } }
     private let spellTypes = ["Skill", "Spell", "Scroll", "Staff charges"]
@@ -134,7 +139,7 @@ struct SpecialView: View {
 
     // MARK: stash
 
-    private var stashURL: URL { library.saveFolder.appendingPathComponent("stash.sv") }
+    private var stashURL: URL { document.entry.folder.url.appendingPathComponent("stash.sv") }
 
     private var stashBox: some View {
         GroupBox("Stash gold (shared by all heroes): unlimited gold for shops") {

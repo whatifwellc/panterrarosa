@@ -114,8 +114,10 @@ The editor looks in DevilutionX's standard Mac folder:
 ~/Library/Application Support/diasurgical/devilution/
 ```
 
-That folder holds your saves (`single_0.sv`, `multi_0.sv`…) and, usually, your game data (`DIABDAT.MPQ`). The bottom of
-the hero list shows the game data status:
+That folder holds your saves (`single_0.sv`, `multi_0.sv`…) and, usually, your game data (`DIABDAT.MPQ`). Keep saves
+somewhere else too (for example a copy of the game started with `--save-dir`)? Press the **folder button** in the
+toolbar to list that folder as well; heroes are then grouped by folder, and each folder keeps its own backups. The
+bottom of the hero list shows the game data status:
 
 | Status | Meaning |
 |---|---|
@@ -248,7 +250,7 @@ The technical details are in [`docs/FORMAT.md`](docs/FORMAT.md).
 | Problem | Fix |
 |---|---|
 | "The app can't be opened" | Right-click → Open → Open (first launch only) |
-| No heroes listed | Create a hero in DevilutionX first, then press ↻ Refresh. Make sure DevilutionX uses the standard save folder (no `--save-dir`, and no portable `diablo.ini` next to the game) |
+| No heroes listed | Create a hero in DevilutionX first, then press ↻ Refresh. If the game keeps its saves somewhere else (`--save-dir`, or a portable `diablo.ini` next to the game), add that folder with the folder button |
 | No item icons, or "No DIABDAT.MPQ" | Put `DIABDAT.MPQ` (and the Hellfire `.mpq` files) in `~/Library/Application Support/diasurgical/devilution/` and restart the editor |
 | "DevilutionX is running. Quit it first" | Quit the game completely, then Save again |
 | An edit "didn't stick" in game | Check the warnings: the game clamps some values. For single-player heroes, *Load Game* uses the saved game (the editor updates it too) |

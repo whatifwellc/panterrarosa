@@ -50,7 +50,7 @@ struct ContentView: View {
                 VStack {
                     BannerView()
                     ContentUnavailableView("Pick a hero", systemImage: "person.crop.square",
-                                           description: Text("Heroes from \(library.saveFolder.path)"))
+                                           description: Text("Heroes from " + library.folders.map(\.url.path).joined(separator: ", ")))
                 }
             }
         }
@@ -77,12 +77,25 @@ struct HeroListView: View {
     @Environment(Library.self) private var library
     @Binding var selection: URL?
 
+    private func addFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.message = "Choose a folder that holds DevilutionX saves (single_0.sv, multi_0.sv, ...)"
+        panel.prompt = "Add"
+        if panel.runModal() == .OK, let url = panel.url { library.addFolder(url) }
+    }
+
     var body: some View {
         List(selection: $selection) {
+            // With heroes in more than one folder, each section names its folder.
+            let showFolder = Set(library.heroes.map(\.folder)).count > 1
+            ForEach(library.folders) { folder in
             ForEach([SaveKind.single, .multi, .spawnSingle, .spawnMulti], id: \.self) { kind in
-                let heroes = library.heroes.filter { $0.kind == kind }
+                let heroes = library.heroes.filter { $0.kind == kind && $0.folder == folder }
                 if !heroes.isEmpty {
-                    Section(kind.label) {
+                    Section(showFolder ? "\(folder.name) · \(kind.label)" : kind.label) {
                         ForEach(heroes) { hero in
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(hero.name.isEmpty ? "(no name)" : hero.name).font(.headline)
@@ -91,9 +104,17 @@ struct HeroListView: View {
                                     .font(.caption).foregroundStyle(.secondary)
                             }
                             .tag(hero.url)
+                            .help(hero.url.path)
+                            .contextMenu {
+                                Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([hero.url]) }
+                                if folder.removable {
+                                    Button("Remove \"\(folder.name)\" from the list") { library.removeFolder(folder) }
+                                }
+                            }
                         }
                     }
                 }
+            }
             }
             if !library.unreadable.isEmpty {
                 Section("Couldn't read") {
@@ -110,6 +131,10 @@ struct HeroListView: View {
             }
         }
         .toolbar {
+            ToolbarItem {
+                Button("Add Save Folder…", systemImage: "folder.badge.plus") { addFolder() }
+                    .help("Also list heroes from another folder of DevilutionX saves")
+            }
             ToolbarItem {
                 Button("Refresh", systemImage: "arrow.clockwise") { library.refresh() }
             }
