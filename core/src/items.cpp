@@ -75,7 +75,7 @@ dvl_item_ref RefFromPack(const ItemPack &pack, bool heroIsHellfire, bool spawn)
 	return ref;
 }
 
-Item ItemFromRef(const dvl_item_ref &ref, int heroClass)
+Item ItemFromRef(const dvl_item_ref &ref, int heroClass, Item *fresh)
 {
 	Item item {};
 	if (ref.idx < 0 || ref.idx >= static_cast<int>(AllItemsList.size()))
@@ -90,6 +90,8 @@ Item ItemFromRef(const dvl_item_ref &ref, int heroClass)
 	}
 	// Same steps as UnPackItem after its index remapping.
 	RecreateItem(player, item, static_cast<_item_indexes>(ref.idx), ref.create_info, ref.seed, ref.gold_value, ref.dw_buff);
+	if (fresh != nullptr)
+		*fresh = item;
 	item._iIdentified = ref.identified != 0;
 	item._iMaxDur = ref.max_durability;
 	item._iDurability = ClampDurability(item, ref.durability);
@@ -327,8 +329,11 @@ int dvl_item_describe(const dvl_item_ref *ref, int hellfireGame, int multiplayer
 		out->status = DVL_ITEM_DROPPED_ON_LOAD;
 		return DVL_OK;
 	}
-	Item item = ItemFromRef(*ref, heroClass);
+	Item fresh;
+	Item item = ItemFromRef(*ref, heroClass, &fresh);
 	FillInfo(item, out);
+	out->fresh_max_durability = fresh._iMaxDur;
+	out->fresh_max_charges = fresh._iMaxCharges;
 	Item check = item;
 	RemoveInvalidItem(check);
 	if (item.isEmpty() || check.isEmpty()) {

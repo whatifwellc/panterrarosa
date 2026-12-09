@@ -48,9 +48,47 @@ struct InventoryView: View {
             } message: { Text(error ?? "") }
     }
 
+    /// The item with durability and charges restored if it was saved with none (max 0) although a fresh copy has
+    /// some; nil if it needs no fix. The game turns a stored max durability of 0 into "1 left".
+    private func restored(_ ref: dvl_item_ref) -> dvl_item_ref? {
+        guard !ref.isEmpty else { return nil }
+        let info = Engine.shared.describe(ref, hellfire: hero.isHellfire, multiplayer: document.multiplayer, heroClass: hero.heroClass)
+        var r = ref
+        var changed = false
+        if r.max_durability == 0 && info.freshMaxDurability > 0 {
+            r.max_durability = UInt8(clamping: info.freshMaxDurability); r.durability = r.max_durability; changed = true
+        }
+        if r.max_charges == 0 && info.freshMaxCharges > 0 {
+            r.max_charges = UInt8(clamping: info.freshMaxCharges); r.charges = r.max_charges; changed = true
+        }
+        return changed ? r : nil
+    }
+
+    private var brokenCount: Int {
+        (hero.body + hero.inv.prefix(hero.numInv) + hero.belt).filter { restored($0) != nil }.count
+    }
+
+    private func repairAllBroken() {
+        var h = document.hero
+        h.body = h.body.map { restored($0) ?? $0 }
+        var inv = h.inv
+        for i in 0..<h.numInv { inv[i] = restored(inv[i]) ?? inv[i] }
+        h.inv = inv
+        h.belt = h.belt.map { restored($0) ?? $0 }
+        document.hero = h
+        document.lastMessage = "Restored durability and charges. Save to keep it."
+    }
+
     private var content: some View {
         HStack(alignment: .top, spacing: 20) {
             VStack(alignment: .leading, spacing: 18) {
+                if brokenCount > 0 {
+                    HStack {
+                        Label("\(brokenCount) item(s) were saved with no durability or charges, so the game treats them as nearly broken.",
+                              systemImage: "wrench.and.screwdriver").foregroundStyle(.orange)
+                        Button("Repair all") { repairAllBroken() }
+                    }
+                }
                 equipment
                 grid
                 belt
@@ -269,6 +307,8 @@ struct ItemDetailPanel: View {
                         if info.armor > 0 { Text("Armor: \(info.armor)") }
                         if info.maxDurability > 0 {
                             Text(info.maxDurability == 255 ? "Indestructible" : "Durability: \(info.durability)/\(info.maxDurability)")
+                        } else if info.freshMaxDurability > 0 {
+                            Text("Durability: none saved (the game will give it 1). Repair fixes it.").foregroundStyle(.orange)
                         }
                         if info.maxCharges > 0 { Text("Charges: \(info.charges)/\(info.maxCharges)") }
                         ForEach(info.lines, id: \.self) { Text($0).foregroundStyle(.blue) }
@@ -325,12 +365,24 @@ struct ItemDetailPanel: View {
             }
             HStack {
                 Toggle("Identified", isOn: Binding(get: { ref.identified != 0 }, set: { on in update { $0.identified = on ? 1 : 0 } }))
-                if info.maxDurability > 0 && info.maxDurability != 255 {
-                    Button("Repair") { update { $0.durability = $0.max_durability } }
+                if info.freshMaxDurability > 0 && info.maxDurability != 255 {
+                    Button("Repair") {
+                        update {
+                            if $0.max_durability == 0 { $0.max_durability = UInt8(clamping: info.freshMaxDurability) }
+                            $0.durability = $0.max_durability
+                        }
+                    }
                 }
-                if info.maxCharges > 0 { Button("Recharge") { update { $0.charges = $0.max_charges } } }
+                if info.freshMaxCharges > 0 {
+                    Button("Recharge") {
+                        update {
+                            if $0.max_charges == 0 { $0.max_charges = UInt8(clamping: info.freshMaxCharges) }
+                            $0.charges = $0.max_charges
+                        }
+                    }
+                }
             }
-            if document.unlocked && info.maxDurability > 0 && info.maxDurability != 255 {
+            if document.unlocked && info.freshMaxDurability > 0 && info.maxDurability != 255 {
                 Button("Make indestructible (unlocked)") { update { $0.max_durability = 255; $0.durability = 255 } }
                     .help("The game accepts max durability as stored; 255 means indestructible.")
             }

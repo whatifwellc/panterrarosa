@@ -259,6 +259,8 @@ struct ItemInfo {
     let suffixPower: Int
     let minDam: Int, maxDam: Int, armor: Int
     let durability: Int, maxDurability: Int, charges: Int, maxCharges: Int
+    /// What a freshly found copy has (before stored values): use these for new items and repairs.
+    let freshMaxDurability: Int, freshMaxCharges: Int
     let reqStr: Int, reqMag: Int, reqDex: Int
     let value: Int
     let itemLevel: Int
@@ -278,6 +280,7 @@ struct ItemInfo {
         minDam = Int(i.min_dam); maxDam = Int(i.max_dam); armor = Int(i.armor)
         durability = Int(i.durability); maxDurability = Int(i.max_durability)
         charges = Int(i.charges); maxCharges = Int(i.max_charges)
+        freshMaxDurability = Int(i.fresh_max_durability); freshMaxCharges = Int(i.fresh_max_charges)
         reqStr = Int(i.req_str); reqMag = Int(i.req_mag); reqDex = Int(i.req_dex)
         value = Int(i.value)
         itemLevel = Int(i.item_level)

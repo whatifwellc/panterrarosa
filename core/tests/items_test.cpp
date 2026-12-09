@@ -98,6 +98,23 @@ TEST(Items, HellfireOnlyBaseIsDroppedInDiabloMode)
 	EXPECT_EQ(info.status, DVL_ITEM_OK);
 }
 
+// A new item's ref has no stored durability yet. The fresh values must come from the generator, or a forged
+// sword is saved as 0/0 and the game gives it 1 durability (it broke after a few swings).
+TEST(Items, FreshDurabilityComesFromTheGeneratorNotTheRef)
+{
+	dvl_item_ref ref {};
+	ref.idx = 1; // Short Sword
+	ref.seed = 1;
+	dvl_item_info info;
+	ASSERT_EQ(dvl_item_describe(&ref, 1, 0, 0, &info), DVL_OK);
+	EXPECT_EQ(info.max_durability, 0); // as stored in this ref
+	EXPECT_EQ(info.fresh_max_durability, 24);
+	ref.max_durability = ref.durability = 24;
+	ASSERT_EQ(dvl_item_describe(&ref, 1, 0, 0, &info), DVL_OK);
+	EXPECT_EQ(info.durability, 24);
+	EXPECT_EQ(info.max_durability, 24);
+}
+
 TEST(Items, ForgeFindsRequestedSuffixOnARing)
 {
 	const int ring = FindBaseItem("Ring");

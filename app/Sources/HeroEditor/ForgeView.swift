@@ -348,9 +348,10 @@ struct ForgeView: View {
         r.identified = 1
         // Durability and charges at their maximum, as freshly found.
         let info = engine.describe(r, hellfire: hellfire, multiplayer: document.multiplayer, heroClass: document.hero.heroClass)
-        r.max_durability = UInt8(clamping: info.maxDurability)
+        // (The fresh values: this ref has no stored durability or charges yet, so the stored ones would be 0.)
+        r.max_durability = UInt8(clamping: info.freshMaxDurability)
         r.durability = r.max_durability
-        r.max_charges = UInt8(clamping: info.maxCharges)
+        r.max_charges = UInt8(clamping: info.freshMaxCharges)
         r.charges = r.max_charges
         return r
     }

@@ -118,6 +118,9 @@ typedef struct dvl_item_info {
 	int32_t resist_fire, resist_light, resist_magic, plus_life, plus_mana, plus_spell_levels, plus_light;
 	int32_t num_lines;
 	char lines[8][96];           /* property text, as the game prints it */
+	/* What the item generator gives a freshly found copy (before the ref's stored durability and charges are
+	 * applied): use these when creating a new item, whose ref has no stored values yet. */
+	int32_t fresh_max_durability, fresh_max_charges;
 } dvl_item_info;
 
 /* Regenerates an item with RecreateItem. hellfire_game = what the game runs as (affects availability). */

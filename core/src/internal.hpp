@@ -79,7 +79,8 @@ bool RefsEqual(const dvl_item_ref &a, const dvl_item_ref &b);
 dvl_item_ref RefFromRecord(const uint8_t *record, bool mappingIdsAreDiablo);
 
 // Builds a real Item from a ref exactly like UnPackItem does after index remapping.
-devilution::Item ItemFromRef(const dvl_item_ref &ref, int heroClass);
+/** `fresh`, if given, receives the item as generated, before the ref's durability and charges are applied. */
+devilution::Item ItemFromRef(const dvl_item_ref &ref, int heroClass, devilution::Item *fresh = nullptr);
 
 // Makes engine records (SaveItem layout) for items, via SaveHeroItems on a scratch archive.
 // Returns the 55 records (7 body, 40 inv, 8 belt) for a player holding `body`, `inv`, `belt`.
