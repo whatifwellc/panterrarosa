@@ -63,6 +63,14 @@ real item generator, so the game treats it like a genuine drop, in single player
 
 For offline single-player and co-op with friends. Free and non-commercial (see [Notices](#notices)).
 
+### Screenshots
+
+| Character | Inventory |
+|---|---|
+| ![Character tab: stats with class limits, level, experience, life and mana](docs/screenshots/character.png) | ![Inventory tab: equipment and backpack drawn with the game's own item art](docs/screenshots/inventory.png) |
+| **Item Forge** | **Special** |
+| ![Item Forge: pick a base item, prefix and suffix, then search for a seed the game turns into that item](docs/screenshots/forge.png) | ![Special tab: spell hot keys, ears and town stairs](docs/screenshots/special.png) |
+
 ---
 
 ## Contents
@@ -281,7 +289,7 @@ DVL_GAME_DATA="$HOME/Library/Application Support/diasurgical/devilution" core/bu
 # Optional: the 1990s trainer files used by two tests (downloaded, not redistributed)
 core/scripts/fetch_legacy_fixtures.sh
 
-# 2. The app (self-contained .app bundle in app/build/)
+# 2. The app (self-contained .app bundle in app/build/app.noindex/)
 app/scripts/make_app.sh
 # …or a disk image:
 app/scripts/make_dmg.sh
@@ -290,7 +298,7 @@ app/scripts/make_dmg.sh
 Testing against a scratch save folder instead of your real one:
 
 ```sh
-open -n --env DVL_SAVE_DIR=/path/to/test/saves "app/build/PanterraRosa Ultimate Game Trainer.app"
+open -n --env DVL_SAVE_DIR=/path/to/test/saves "app/build/app.noindex/PanterraRosa Ultimate Game Trainer.app"
 ```
 
 ## Project layout

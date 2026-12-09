@@ -11,11 +11,12 @@ cmake --build "$ROOT/core/build" --target dvlcore -j 8 >&2
 
 # Assemble and sign outside the project folder: synced folders (iCloud Desktop/Documents) attach attributes
 # that codesign rejects. The signed bundle is copied into app/build at the end.
-FINAL="$APP_DIR/build/PanterraRosa Ultimate Game Trainer.app"
+# ".noindex" keeps Spotlight (and Launchpad / app search) from listing the build copy.
+FINAL="$APP_DIR/build/app.noindex/PanterraRosa Ultimate Game Trainer.app"
 STAGE_DIR="${TMPDIR:-/tmp}/panterrarosa-stage"
 OUT="$STAGE_DIR/PanterraRosa Ultimate Game Trainer.app"
 rm -rf "$STAGE_DIR" "$FINAL"
-mkdir -p "$STAGE_DIR" "$APP_DIR/build"
+mkdir -p "$STAGE_DIR" "$APP_DIR/build/app.noindex"
 mkdir -p "$OUT/Contents/MacOS" "$OUT/Contents/Frameworks" "$OUT/Contents/Resources/assets"
 cp "$APP_DIR/.build/$CONFIG/HeroEditor" "$OUT/Contents/MacOS/HeroEditor"
 cp "$ROOT/core/build/libdvlcore.dylib" "$OUT/Contents/Frameworks/"
@@ -73,4 +74,8 @@ xattr -cr "$OUT"
 codesign --force --deep --sign - "$OUT" >&2
 codesign --verify --deep --strict "$OUT" >&2
 ditto --noextattr --norsrc "$OUT" "$FINAL"
-echo "$OUT"
+# Remove the staging copy and keep the build output out of Launchpad / app search,
+# so only the installed copy in /Applications shows up there.
+rm -rf "$STAGE_DIR"
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$FINAL" >/dev/null 2>&1 || true
+echo "$FINAL"
