@@ -1,0 +1,15 @@
+# Proposes updates as pull requests; CI then checks that PanterraRosa still builds and passes its tests.
+version: 2
+updates:
+  - package-ecosystem: gitsubmodule # vendor/devilutionx
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "deps"
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "ci"

@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build, test and package (macOS, Apple Silicon)
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - name: Check out (with the DevilutionX submodule)
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install build dependencies
+        run: brew install sdl2 libpng
+
+      - name: Configure the core
+        run: cmake -S core -B core/build -DCMAKE_BUILD_TYPE=RelWithDebInfo
+
+      - name: Build the core and its tests
+        run: cmake --build core/build --target dvlcore dvlcore_tests -j "$(sysctl -n hw.ncpu)"
+
+      # No game data on CI: the tests that need DIABDAT.MPQ (co-op check, item sizes) and the
+      # 1990s fixture files skip themselves, everything else runs.
+      - name: Run the core tests
+        run: core/build/dvlcore_tests
+
+      - name: Build the app and disk image
+        run: app/scripts/make_dmg.sh
+
+      - name: Upload the disk image
+        uses: actions/upload-artifact@v4
+        with:
+          name: PanterraRosa-Ultimate-Game-Trainer-dmg
+          path: app/build/PanterraRosa-Ultimate-Game-Trainer.dmg
+          if-no-files-found: error
