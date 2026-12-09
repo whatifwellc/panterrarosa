@@ -39,7 +39,7 @@ jobs:
         run: app/scripts/make_dmg.sh
 
       - name: Upload the disk image
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: PanterraRosa-Ultimate-Game-Trainer-dmg
           path: app/build/PanterraRosa-Ultimate-Game-Trainer.dmg
