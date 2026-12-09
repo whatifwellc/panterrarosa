@@ -1,0 +1,5 @@
+module CDvlCore [system] {
+    header "../../../core/include/dvlcore.h"
+    link "dvlcore"
+    export *
+}

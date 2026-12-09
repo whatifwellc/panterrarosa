@@ -1,0 +1,30 @@
+# Build output
+build/
+core/build/
+core/compile_commands.json
+app/.build/
+app/.build-*/
+app/build/
+.DS_Store
+
+# Local test runs (heroes, configs, backups)
+testplay/
+
+# Separate checkouts that aren't part of this repository
+engine/
+vendor/mpqfs-src/
+
+# Never commit game data or saves
+*.mpq
+*.MPQ
+*.sv
+*.hsv
+
+# Third-party 1990s sample files: downloaded by core/scripts/fetch_legacy_fixtures.sh, not redistributed
+core/tests/fixtures/legacy/itm/
+core/tests/fixtures/legacy/*.CHA
+
+# Editor caches
+.cache/
+.vscode/
+.idea/
